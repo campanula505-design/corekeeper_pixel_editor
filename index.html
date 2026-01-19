@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Core Keeper Pixel Editor</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #16161e;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #app { display: flex; height: 100vh; }
+        
+        #left-panel { 
+            flex: 1; 
+            padding: 15px; 
+            display: flex; 
+            flex-direction: column;
+            min-width: 0;
+        }
+        
+        #right-panel { 
+            width: 580px;
+            background: #1a1a28;
+            border-left: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        
+        .panel-header {
+            padding: 10px 12px;
+            background: #222235;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-header h2 { font-size: 12px; color: #888; font-weight: 500; }
+        
+        .btn {
+            padding: 5px 10px;
+            background: #3a3a5a;
+            border: none;
+            color: #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        .btn:hover { background: #4a4a7a; }
+        .btn-primary { background: #4a6fa5; }
+        .btn-primary:hover { background: #5a8fc5; }
+        .btn-danger { background: #6a3a3a; }
+        .btn-danger:hover { background: #8a4a4a; }
+        .btn-sm { padding: 3px 8px; font-size: 10px; }
+        
+        #upload-area {
+            border: 2px dashed #444;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            color: #666;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        #upload-area:hover { border-color: #666; background: #1e1e2e; }
+        #upload-area.hidden { display: none; }
+        #file-input { display: none; }
+        
+        .upload-buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        #canvas-container { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+        #canvas-tools {
+            padding: 8px 0;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        #canvas-wrapper {
+            flex: 1;
+            overflow: auto;
+            background: #111;
+            border-radius: 6px;
+            padding: 15px;
+        }
+        #pixel-grid { display: grid; gap: 0; }
+        .pixel { cursor: pointer; position: relative; transition: transform 0.1s; }
+        .pixel:hover { transform: scale(1.5); z-index: 10; }
+        .pixel.selected { outline: 2px solid #fff; outline-offset: -1px; z-index: 5; }
+        .pixel.dimmed { opacity: 0.15; }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            background: #252535;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        .control-group label { color: #888; }
+        .hex-input {
+            width: 60px;
+            background: #1a1a2a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 3px 5px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 10px;
+        }
+        .color-preview {
+            width: 22px;
+            height: 22px;
+            border-radius: 3px;
+            border: 1px solid #555;
+            cursor: pointer;
+        }
+        
+        #status { padding: 6px 10px; background: #1a1a2a; border-radius: 4px; font-size: 10px; color: #666; }
+        
+        #right-content { display: flex; flex: 1; min-height: 0; }
+        
+        #palette-section {
+            width: 200px;
+            border-right: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+        #palette-container { flex: 1; overflow-y: auto; padding: 8px; }
+        .palette-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 6px;
+            margin-bottom: 3px;
+            background: #252535;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 10px;
+        }
+        .palette-item:hover { background: #303050; }
+        .palette-item.selected { outline: 2px solid #6af; outline-offset: -2px; }
+        .palette-item.highlighted { background: #3a4a6a; }
+        .palette-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            border: 1px solid #444;
+            flex-shrink: 0;
+        }
+        .palette-info { flex: 1; min-width: 0; }
+        .palette-name { color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+        .palette-meta { font-size: 8px; color: #666; }
+        .palette-actions { display: flex; gap: 2px; }
+        .icon-btn {
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #3a3a4a;
+            border: none;
+            border-radius: 3px;
+            color: #888;
+            cursor: pointer;
+            font-size: 9px;
+        }
+        .icon-btn:hover { background: #4a4a6a; color: #fff; }
+        .icon-btn.active { background: #5a7aaa; color: #fff; }
+        
+        #editor-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        
+        #palette-edit-panel {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+        #palette-edit-panel.show { display: flex; }
+        
+        #palette-edit-header {
+            padding: 10px 12px;
+            background: #222235;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #palette-edit-header h3 { font-size: 12px; color: #aaa; }
+        
+        #palette-edit-content { flex: 1; overflow-y: auto; padding: 10px; }
+        
+        .edit-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background: #1e1e2e;
+            border-radius: 4px;
+            margin-bottom: 6px;
+        }
+        .edit-item .order-btns { display: flex; flex-direction: column; gap: 2px; }
+        .edit-item .color-box {
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            border: 1px solid #555;
+            cursor: pointer;
+        }
+        .edit-item .info { flex: 1; }
+        .edit-item input[type="text"] {
+            width: 100%;
+            background: #252535;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 4px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            margin-bottom: 4px;
+        }
+        .edit-item .hex-display { font-family: monospace; font-size: 9px; color: #888; }
+        
+        #palette-edit-footer {
+            padding: 10px;
+            border-top: 1px solid #333;
+            display: flex;
+            gap: 8px;
+        }
+        
+        #color-picker-panel {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+        #color-picker-panel.show { display: flex; }
+        
+        #picker-header {
+            padding: 10px 12px;
+            background: #222235;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #picker-header h3 { font-size: 12px; color: #aaa; }
+        
+        #picker-content { flex: 1; overflow-y: auto; padding: 12px; }
+        
+        #picker-top { display: flex; gap: 12px; margin-bottom: 12px; }
+        
+        .color-picker-main {
+            width: 160px;
+            height: 160px;
+            position: relative;
+            border-radius: 4px;
+            cursor: crosshair;
+            flex-shrink: 0;
+        }
+        .color-picker-main .saturation {
+            position: absolute; inset: 0;
+            background: linear-gradient(to right, #fff, transparent);
+            border-radius: 4px;
+        }
+        .color-picker-main .brightness {
+            position: absolute; inset: 0;
+            background: linear-gradient(to bottom, transparent, #000);
+            border-radius: 4px;
+        }
+        .color-picker-main .cursor {
+            position: absolute;
+            width: 12px; height: 12px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 3px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+        
+        .hue-bar {
+            width: 16px;
+            height: 160px;
+            background: linear-gradient(to bottom, 
+                #ff0000, #ff8000, #ffff00, #80ff00, #00ff00, #00ff80, 
+                #00ffff, #0080ff, #0000ff, #8000ff, #ff00ff, #ff0080, #ff0000);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .hue-bar .indicator {
+            position: absolute;
+            left: -2px; right: -2px;
+            height: 4px;
+            background: #fff;
+            border-radius: 2px;
+            transform: translateY(-50%);
+            box-shadow: 0 0 3px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+        
+        #picker-info { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        
+        #color-compare { display: flex; gap: 2px; margin-bottom: 8px; }
+        #color-compare .swatch {
+            flex: 1;
+            height: 40px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8px;
+            color: rgba(255,255,255,0.5);
+        }
+        #color-compare .swatch.current { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+        #color-compare .swatch.new { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+        
+        #picker-info .hex-row { display: flex; align-items: center; gap: 6px; }
+        #picker-info .hex-row label { font-size: 10px; color: #888; }
+        #picker-info .hex-row input {
+            width: 70px;
+            background: #1a1a2a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 4px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 11px;
+        }
+        
+        #preview-option { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #888; }
+        #preview-option input { cursor: pointer; }
+        
+        #ck-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+        }
+        #ck-list-header h4 { font-size: 11px; color: #888; }
+        #ck-sort {
+            background: #252535;
+            border: 1px solid #444;
+            color: #ddd;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+        
+        #ck-list { max-height: 280px; overflow-y: auto; }
+        
+        .ck-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px;
+            background: #1e1e2e;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .ck-item:hover { background: #2a2a45; }
+        .ck-item.selected { outline: 2px solid #6af; }
+        .ck-item .swatch {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            flex-shrink: 0;
+        }
+        .ck-item .info { flex: 1; min-width: 0; }
+        .ck-item .name { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ck-item .hex { font-size: 9px; color: #888; font-family: monospace; }
+        .ck-item .notes { font-size: 9px; color: #666; margin-top: 2px; }
+        .ck-item .wiki-link { font-size: 9px; color: #6af; text-decoration: none; flex-shrink: 0; }
+        .ck-item .wiki-link:hover { text-decoration: underline; }
+        
+        #picker-footer {
+            padding: 10px;
+            border-top: 1px solid #333;
+            display: flex;
+            gap: 8px;
+        }
+        
+        #saves-section { border-top: 1px solid #333; padding: 8px; }
+        .saves-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .saves-header h3 { font-size: 11px; color: #666; }
+        #save-input {
+            flex: 1;
+            background: #1a1a2a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 4px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            margin-right: 5px;
+        }
+        .save-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 6px;
+            background: #1e1e2e;
+            border-radius: 3px;
+            margin-bottom: 3px;
+            font-size: 10px;
+        }
+        .save-item span { flex: 1; }
+        #save-list { max-height: 100px; overflow-y: auto; }
+        
+        #editor-default {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #555;
+            font-size: 12px;
+            text-align: center;
+            padding: 20px;
+        }
+        #editor-default p { margin-bottom: 10px; }
+        
+        #canvas-wrapper.edit-mode { cursor: crosshair; }
+        #canvas-wrapper.edit-mode .pixel { cursor: crosshair; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div id="left-panel">
+        <div id="upload-area">
+            <p>📁 CSV 파일을 드래그하거나 클릭</p>
+            <p style="font-size:11px;margin-top:6px;">픽셀 위치에 HEX 코드가 있는 CSV</p>
+            <input type="file" id="file-input" accept=".csv,.json">
+            <div class="upload-buttons">
+                <button class="btn" onclick="document.getElementById('file-input').click()">CSV 열기</button>
+                <button class="btn btn-primary" onclick="document.getElementById('json-input-main').click()">JSON 프로젝트 열기</button>
+                <input type="file" id="json-input-main" accept=".json" style="display:none" onchange="importJSON(event)">
+            </div>
+        </div>
+        
+        <div id="canvas-container" style="display:none;">
+            <div id="canvas-tools">
+                <div class="control-group">
+                    <label>배경:</label>
+                    <input type="text" class="hex-input" id="bg-hex" value="16161e">
+                    <div class="color-preview" id="bg-preview" onclick="openBgPicker()"></div>
+                </div>
+                <div class="control-group">
+                    <label>크기:</label>
+                    <span id="canvas-size">-</span>
+                </div>
+                <button class="btn" id="canvas-edit-btn" onclick="toggleCanvasEdit()">✏️ 픽셀 수정</button>
+                <button class="btn" onclick="exportJSON()">📥 내보내기</button>
+                <button class="btn" onclick="document.getElementById('json-input').click()">📤 불러오기</button>
+                <input type="file" id="json-input" accept=".json" style="display:none" onchange="importJSON(event)">
+                <div id="status">Ctrl+Z 실행취소 / Ctrl+Shift+Z 다시실행</div>
+            </div>
+            <div id="canvas-wrapper">
+                <div id="pixel-grid"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="right-panel">
+        <div id="right-content">
+            <div id="palette-section">
+                <div class="panel-header">
+                    <h2>🎨 팔레트</h2>
+                    <button class="btn btn-sm" onclick="openPaletteEdit()">수정</button>
+                </div>
+                <div id="palette-container"></div>
+                <div id="saves-section">
+                    <div class="saves-header"><h3>💾 저장</h3></div>
+                    <div style="display:flex;margin-bottom:6px;">
+                        <input type="text" id="save-input" placeholder="버전 이름">
+                        <button class="btn btn-primary btn-sm" onclick="saveVersion()">저장</button>
+                    </div>
+                    <div id="save-list"></div>
+                </div>
+            </div>
+            
+            <div id="editor-section">
+                <div id="editor-default">
+                    <p>🎨</p>
+                    <p>팔레트에서 [수정] 버튼을 누르거나<br>색상을 클릭하여 편집하세요</p>
+                </div>
+                
+                <div id="palette-edit-panel">
+                    <div id="palette-edit-header">
+                        <h3>📝 팔레트 수정</h3>
+                    </div>
+                    <div id="palette-edit-content"></div>
+                    <div id="palette-edit-footer">
+                        <button class="btn btn-danger" onclick="resetAllPalette()">전체 초기화</button>
+                        <button class="btn" onclick="closePaletteEdit()">취소</button>
+                        <button class="btn btn-primary" onclick="applyPaletteEdit()">완료</button>
+                    </div>
+                </div>
+                
+                <div id="color-picker-panel">
+                    <div id="picker-header">
+                        <h3 id="picker-title">🎨 색상 변경</h3>
+                    </div>
+                    <div id="picker-content">
+                        <div id="picker-top">
+                            <div class="color-picker-main" id="picker-main">
+                                <div class="saturation"></div>
+                                <div class="brightness"></div>
+                                <div class="cursor" id="picker-cursor"></div>
+                            </div>
+                            <div class="hue-bar" id="picker-hue">
+                                <div class="indicator" id="hue-indicator"></div>
+                            </div>
+                            <div id="picker-info">
+                                <div id="color-compare">
+                                    <div class="swatch current" id="current-color">현재</div>
+                                    <div class="swatch new" id="new-color">선택</div>
+                                </div>
+                                <div class="hex-row">
+                                    <label>HEX</label>
+                                    <input type="text" id="picker-hex-input" onchange="onPickerHexChange()">
+                                </div>
+                                <div id="preview-option">
+                                    <input type="checkbox" id="preview-check" onchange="togglePreview()">
+                                    <label for="preview-check">미리보기</label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div id="ck-list-header">
+                            <h4>🎮 Core Keeper 색상</h4>
+                            <select id="ck-sort" onchange="sortCKList()">
+                                <option value="similar">비슷한 순</option>
+                                <option value="hue">Hue 순</option>
+                                <option value="light">밝기 순</option>
+                                <option value="name">이름 순</option>
+                            </select>
+                        </div>
+                        <div id="ck-list"></div>
+                    </div>
+                    <div id="picker-footer">
+                        <button class="btn" onclick="cancelColorPicker()">취소</button>
+                        <button class="btn btn-primary" onclick="applyPickerColor()">적용</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const CK_COLORS = [
+    { name: "Water", hex: "1E3D81", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Water" },
+    { name: "Larva Hive Water", hex: "756730", notes: "Acid water", wikiUrl: "https://core-keeper.fandom.com/wiki/Larva_Hive_Water" },
+    { name: "Mold Water", hex: "3D5587", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Mold_Water" },
+    { name: "Sea Water", hex: "34D0FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Sea_Water" },
+    { name: "Shimmering Water", hex: "9AC6F3", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Shimmering_Water" },
+    { name: "Pit", hex: "1F1F1F", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Pit" },
+    { name: "Lava", hex: "DE3501", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lava" },
+    { name: "Dirt Block (Wall)", hex: "614927", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Dirt_Block" },
+    { name: "Stone Block (Wall)", hex: "49677D", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Block" },
+    { name: "Stone Bricks Wall", hex: "6A6C72", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Bricks_Wall" },
+    { name: "Clay Block (Wall)", hex: "C16436", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Clay_Block" },
+    { name: "Wood Wall", hex: "946933", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wood_Wall" },
+    { name: "Larva Hive Block (Wall)", hex: "A36153", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Larva_Hive_Block" },
+    { name: "Grass Block (Wall)", hex: "16831B", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Grass_Block" },
+    { name: "Mold Block (Wall)", hex: "599CBA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Mold_Block" },
+    { name: "Beach Block (Wall)", hex: "B4939A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Beach_Block" },
+    { name: "Sand Block (Wall)", hex: "AC8F3A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Sand_Block" },
+    { name: "Turf Block (Wall)", hex: "466751", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Turf_Block" },
+    { name: "Metropolis Block (Wall)", hex: "314D57", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Metropolis_Block" },
+    { name: "Desert Block (Wall)", hex: "A69298", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Block" },
+    { name: "Lava Rock Block (Wall)", hex: "383447", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lava_Rock_Block" },
+    { name: "Desert Temple Block (Wall)", hex: "006CB1", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Temple_Block" },
+    { name: "Maze Block (Wall)", hex: "3C4F39", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Maze_Block" },
+    { name: "Snow Block (Wall)", hex: "6DB1B4", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Snow_Block" },
+    { name: "Great Wall", hex: "135E52", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Great_Wall" },
+    { name: "Obsidian Block (Wall)", hex: "162A27", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Obsidian_Block" },
+    { name: "Paintable Wall", hex: "9AA5D4", notes: "Default color", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Yellow)", hex: "D4C22A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Green)", hex: "40A910", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Red)", hex: "BB0A0A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Purple)", hex: "6D3189", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Blue)", hex: "1C5DD8", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Brown)", hex: "7C3A1C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (White)", hex: "9DB4CB", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Black)", hex: "3E3E3E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Orange)", hex: "E27929", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Cyan)", hex: "1FC1B3", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Pink)", hex: "F61E78", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Paintable Wall (Grey)", hex: "83979F", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Wall" },
+    { name: "Scarlet Wall", hex: "902613", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Wall" },
+    { name: "Coral Wall", hex: "FF7FCD", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Coral_Wall" },
+    { name: "Galaxite Wall", hex: "DDDDDD", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Wall" },
+    { name: "Explosives Deposit", hex: "C0171A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Explosives_Deposit" },
+    { name: "Meadow Block (Wall)", hex: "E0C961", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Meadow_Block" },
+    { name: "Straw-bale Wall", hex: "DBD489", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Straw-bale_Wall" },
+    { name: "Crystal Block (Wall)", hex: "2A70BA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Crystal_Block" },
+    { name: "Alien Tech Block (Wall)", hex: "463E66", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Alien_Tech_Block" },
+    { name: "Gleam Wood Wall", hex: "0FA1AE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gleam_Wood_Wall" },
+    { name: "Dirt Block (Ground)", hex: "7F5F30", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Dirt_Block" },
+    { name: "Stone Block (Ground)", hex: "678397", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Block" },
+    { name: "Larva Hive Block (Ground)", hex: "C77463", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Larva_Hive_Block" },
+    { name: "Grass Block (Ground)", hex: "3D9B41", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Grass_Block" },
+    { name: "Mold Block (Ground)", hex: "6CBCE0", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Mold_Block" },
+    { name: "Beach Block (Ground)", hex: "EBC0BE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Beach_Block" },
+    { name: "Clay Block (Ground)", hex: "E88B69", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Clay_Block" },
+    { name: "Sand Block (Ground)", hex: "D4B959", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Sand_Block" },
+    { name: "Turf Block (Ground)", hex: "568064", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Turf_Block" },
+    { name: "Metropolis Block (Ground)", hex: "578084", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Metropolis_Block" },
+    { name: "Desert Block (Ground)", hex: "D29A7C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Block" },
+    { name: "Lava Rock Block (Ground)", hex: "554E6A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lava_Rock_Block" },
+    { name: "Desert Temple Block (Ground)", hex: "9E8A86", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Temple_Block" },
+    { name: "Maze Block (Ground)", hex: "536460", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Maze_Block" },
+    { name: "Snow Block (Ground)", hex: "9BE7EB", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Snow_Block" },
+    { name: "Meadow Block (Ground)", hex: "EFE1B3", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Meadow_Block" },
+    { name: "Dark Stone Block", hex: "7B8CAC", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Dark_Stone_Block" },
+    { name: "Crystal Block (Ground)", hex: "3988DB", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Crystal_Block" },
+    { name: "Alien Tech Block (Ground)", hex: "456A73", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Alien_Tech_Block" },
+    { name: "Grass Block (Tilled)", hex: "0C732B", notes: "Dug Up Grass Ground", wikiUrl: "https://core-keeper.fandom.com/wiki/Grass_Block" },
+    { name: "Grass Block (Watered)", hex: "1A5D2E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Grass_Block" },
+    { name: "Obsidian Block (Ground)", hex: "1F433E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Obsidian_Block" },
+    { name: "Copper Ore", hex: "ED6057", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Copper_Ore" },
+    { name: "Tin Ore", hex: "8E7A76", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Tin_Ore" },
+    { name: "Iron Ore", hex: "829BCB", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Iron_Ore" },
+    { name: "Gold Ore", hex: "F2CC3D", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gold_Ore" },
+    { name: "Scarlet Ore", hex: "CE3B3B", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Ore" },
+    { name: "Octarine Ore", hex: "8B52EE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Octarine_Ore" },
+    { name: "Galaxite Ore", hex: "F7F0DC", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Ore" },
+    { name: "Solarite Ore", hex: "FFBE4E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Solarite_Ore" },
+    { name: "Ancient Gemstone", hex: "0093FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ancient_Gemstone" },
+    { name: "Wood", hex: "E1A368", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wood" },
+    { name: "Thorn Wood", hex: "E1A368", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Thorn_Wood" },
+    { name: "Coral Wood", hex: "FA59A3", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Coral_Wood" },
+    { name: "Gleam Wood", hex: "29AEDF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gleam_Wood" },
+    { name: "Copper Ore Boulder", hex: "ED6057", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Copper_Ore_Boulder" },
+    { name: "Tin Ore Boulder", hex: "8E7A76", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Tin_Ore_Boulder" },
+    { name: "Iron Ore Boulder", hex: "829BCB", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Iron_Ore_Boulder" },
+    { name: "Gold Ore Boulder", hex: "F2CC3D", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gold_Ore_Boulder" },
+    { name: "Scarlet Ore Boulder", hex: "CE3B3B", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Ore_Boulder" },
+    { name: "Octarine Ore Boulder", hex: "8B52EE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Octarine_Ore_Boulder" },
+    { name: "Galaxite Ore Boulder", hex: "F7F0DC", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Ore_Boulder" },
+    { name: "Solarite Ore Boulder", hex: "F7F0DC", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Solarite_Ore_Boulder" },
+    { name: "Wood Floor", hex: "C7944F", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wood_Floor" },
+    { name: "Wood Fence", hex: "704821", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wood_Fence" },
+    { name: "Wood Bridge", hex: "8C5826", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wood_Bridge" },
+    { name: "Stone Floor", hex: "81848C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Floor" },
+    { name: "Stone Fence", hex: "615B55", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Fence" },
+    { name: "Stone Bridge", hex: "7B746C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Bridge" },
+    { name: "Paintable Floor", hex: "AEBDF1", notes: "Default color", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Yellow)", hex: "FFE82E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Green)", hex: "55B627", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Red)", hex: "DF0000", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Purple)", hex: "8B4FA7", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Blue)", hex: "2B6CE4", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Brown)", hex: "974B28", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (White)", hex: "B2CEE9", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Black)", hex: "4C5455", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Orange)", hex: "ED9049", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Cyan)", hex: "29E2B4", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Pink)", hex: "FA4590", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Paintable Floor (Grey)", hex: "9DAFB7", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Paintable_Floor" },
+    { name: "Scarlet Floor", hex: "B23526", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Floor" },
+    { name: "Scarlet Fence", hex: "80242E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Fence" },
+    { name: "Scarlet Bridge", hex: "A81E2E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Scarlet_Bridge" },
+    { name: "Lit Floor", hex: "9F9F9F", notes: "Default color", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Yellow)", hex: "FFF883", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Green)", hex: "9BE678", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Red)", hex: "F67373", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Purple)", hex: "BF7CDE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Blue)", hex: "6D85FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Brown)", hex: "F6BA6C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (White)", hex: "FFFFFF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Black)", hex: "2C2C2C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Orange)", hex: "FFA35F", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Cyan)", hex: "96FFE8", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Pink)", hex: "FFB1E1", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Lit Floor (Grey)", hex: "BAE4F6", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lit_Floor" },
+    { name: "Coral Floor", hex: "EF39C2", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Coral_Floor" },
+    { name: "Coral Fence", hex: "A0087A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Coral_Fence" },
+    { name: "Coral Bridge", hex: "C8149C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Coral_Bridge" },
+    { name: "Galaxite Floor", hex: "C5C5C5", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Floor" },
+    { name: "Galaxite Fence", hex: "98A195", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Fence" },
+    { name: "Galaxite Bridge", hex: "ACB3A9", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Galaxite_Bridge" },
+    { name: "Woven Straw Floor", hex: "FFF371", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Woven_Straw_Floor" },
+    { name: "Gleam Wood Floor", hex: "80F2FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gleam_Wood_Floor" },
+    { name: "Gleam Wood Bridge", hex: "0FD2BE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Gleam_Wood_Bridge" },
+    { name: "Rug", hex: "7C477B", notes: "Default color", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Yellow)", hex: "FCFF00", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Green)", hex: "84F63F", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Red)", hex: "FF3E25", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Purple)", hex: "CD1FFF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Blue)", hex: "4E36FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Brown)", hex: "D07100", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (White)", hex: "FFF3F3", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Black)", hex: "0D202B", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Orange)", hex: "FF812D", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Cyan)", hex: "22ECE1", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Pink)", hex: "FF53CA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Rug (Grey)", hex: "7E8789", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rug" },
+    { name: "Woven Mat", hex: "3A8B41", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Woven_Mat" },
+    { name: "Metal Grate", hex: "B29E73", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Metal_Grate" },
+    { name: "Stone Moss", hex: "CFF1FF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Moss" },
+    { name: "Lush Moss", hex: "A3CE4A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Lush_Moss" },
+    { name: "Urban Moss", hex: "2AD23E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Urban_Moss" },
+    { name: "Fungal Soil", hex: "B7533C", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Fungal_Soil" },
+    { name: "Valley Moss", hex: "F97443", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Valley_Moss" },
+    { name: "Clay Moss", hex: "7E574E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Clay_Moss" },
+    { name: "Chrysalis", hex: "FCA694", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Chrysalis" },
+    { name: "Ground Slime", hex: "D96217", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ground_Slime" },
+    { name: "Ground Acid Slime", hex: "C1AA21", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ground_Acid_Slime" },
+    { name: "Ground Poison Slime", hex: "B856A5", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ground_Poison_Slime" },
+    { name: "Ground Slippery Slime", hex: "2F2FFF", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ground_Slippery_Slime" },
+    { name: "Ground Magma Slime", hex: "FF5400", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ground_Magma_Slime" },
+    { name: "Crystal Crust", hex: "FFE08E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Crystal_Crust" },
+    { name: "Ancient Crate", hex: "4DA8CA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Ancient_Crate" },
+    { name: "Large Ancient Crate", hex: "4DA8CA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Ancient_Crate" },
+    { name: "Wooden Crate", hex: "723C11", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Wooden_Crate" },
+    { name: "Flower Vessel", hex: "CDBD30", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Flower_Vessel" },
+    { name: "Large Flower Vessel", hex: "CDBD30", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Flower_Vessel" },
+    { name: "Mold Vessel", hex: "E5E5E5", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Mold_Vessel" },
+    { name: "Large Mold Vessel", hex: "E4E4E4", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Mold_Vessel" },
+    { name: "Overgrown Wooden Crate", hex: "614822", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Overgrown_Wooden_Crate" },
+    { name: "Caveling Floor Tile", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Caveling_Floor_Tile" },
+    { name: "Dark Caveling Floor Tile", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Dark_Caveling_Floor_Tile" },
+    { name: "Beached Jelly", hex: "2F7CCD", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Beached_Jelly" },
+    { name: "Large Beached Jelly", hex: "2F7BCD", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Beached_Jelly" },
+    { name: "Core Relief Tile", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Core_Relief_Tile" },
+    { name: "Stone tile \"Gemstone\"", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_tile_%22Gemstone%22" },
+    { name: "Stone tile \"Cavelings\"", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_tile_%22Cavelings%22" },
+    { name: "Stone tile \"Scholar\"", hex: "818181", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_tile_%22Scholar%22" },
+    { name: "Metropolis Crate", hex: "4DA8CA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Metropolis_Crate" },
+    { name: "Large Metropolis Crate", hex: "4DA8CA", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Metropolis_Crate" },
+    { name: "Driftwood Wooden Crate", hex: "8F7B77", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Driftwood_Wooden_Crate" },
+    { name: "Desert Flower Vessel", hex: "E88B69", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Flower_Vessel" },
+    { name: "Large Desert Flower Vessel", hex: "E88B69", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Desert_Flower_Vessel" },
+    { name: "Charred Crate", hex: "677FAE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Charred_Crate" },
+    { name: "Large Charred Crate", hex: "677FAE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Charred_Crate" },
+    { name: "Temple Crate", hex: "1885D8", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Temple_Crate" },
+    { name: "Large Temple Crate", hex: "1885D8", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Temple_Crate" },
+    { name: "Oasis Flower Vessel", hex: "0F5630", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Oasis_Flower_Vessel" },
+    { name: "Large Oasis Flower Vessel", hex: "0F5630", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Oasis_Flower_Vessel" },
+    { name: "Alien Tech Crate", hex: "4CE9E0", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Alien_Tech_Crate" },
+    { name: "Large Alien Tech Destructible", hex: "4CE9E0", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Alien_Tech_Destructible" },
+    { name: "Sun Crystal", hex: "DB8C26", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Sun_Crystal" },
+    { name: "Large Sun Crystal", hex: "DB8C26", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Sun_Crystal" },
+    { name: "Radiation Crystal", hex: "DB8C26", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Radiation_Crystal" },
+    { name: "Alien Floor Vent", hex: "47687E", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Alien_Floor_Vent" },
+    { name: "Rail", hex: "7A7A7A", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Rail" },
+    { name: "Conveyor Belt", hex: "687FAE", notes: "", wikiUrl: "https://core-keeper.fandom.com/wiki/Conveyor_Belt" },
+    { name: "Alien Tech Floor", hex: "456A73", notes: "Same as Alien Tech Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Alien_Tech_Floor" },
+    { name: "Beach Sand Ground", hex: "EBC0BE", notes: "Same as Beach Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Beach_Sand_Ground" },
+    { name: "Bicolor Coral", hex: "80F2FF", notes: "Estimated - light source", wikiUrl: "https://core-keeper.fandom.com/wiki/Bicolor_Coral" },
+    { name: "City Floor", hex: "578084", notes: "Same as Metropolis Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/City_Floor" },
+    { name: "Clay Ground", hex: "E88B69", notes: "Same as Clay Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Clay_Ground" },
+    { name: "Clay Pot", hex: "E88B69", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Clay_Pot" },
+    { name: "Crimson Coral", hex: "FF7FCD", notes: "Estimated - similar to Coral Wall", wikiUrl: "https://core-keeper.fandom.com/wiki/Crimson_Coral" },
+    { name: "Crystal Ground", hex: "3988DB", notes: "Same as Crystal Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Crystal_Ground" },
+    { name: "Desert Sand Ground", hex: "D4B959", notes: "Same as Sand Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Desert_Sand_Ground" },
+    { name: "Dirt Ground", hex: "7F5F30", notes: "Same as Dirt Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Dirt_Ground" },
+    { name: "Dish Coral", hex: "FF7FCD", notes: "Estimated - similar to Coral Wall", wikiUrl: "https://core-keeper.fandom.com/wiki/Dish_Coral" },
+    { name: "Eerie Floor", hex: "818181", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Eerie_Floor" },
+    { name: "Eerie Wall", hex: "463E66", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Eerie_Wall" },
+    { name: "Fossil Block", hex: "8E7A76", notes: "Estimated - similar to Tin", wikiUrl: "https://core-keeper.fandom.com/wiki/Fossil_Block" },
+    { name: "Fossil Cluster", hex: "8E7A76", notes: "Estimated - similar to Tin", wikiUrl: "https://core-keeper.fandom.com/wiki/Fossil_Cluster" },
+    { name: "Gleam Wood Fence", hex: "0FA1AE", notes: "Same as Gleam Wood Wall", wikiUrl: "https://core-keeper.fandom.com/wiki/Gleam_Wood_Fence" },
+    { name: "Grass Ground", hex: "3D9B41", notes: "Same as Grass Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Grass_Ground" },
+    { name: "Grimy Stone Floor", hex: "678397", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Grimy_Stone_Floor" },
+    { name: "Large Bicolor Coral", hex: "80F2FF", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Bicolor_Coral" },
+    { name: "Large Crimson Coral", hex: "FF7FCD", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Crimson_Coral" },
+    { name: "Large Dish Coral", hex: "FF7FCD", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Large_Dish_Coral" },
+    { name: "Larva Hive Ground", hex: "C77463", notes: "Same as Larva Hive Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Larva_Hive_Ground" },
+    { name: "Lava Rock Ground", hex: "554E6A", notes: "Same as Lava Rock Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Lava_Rock_Ground" },
+    { name: "Maze Floor", hex: "536460", notes: "Same as Maze Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Maze_Floor" },
+    { name: "Meadow Ground", hex: "EFE1B3", notes: "Same as Meadow Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Meadow_Ground" },
+    { name: "Molten Wall", hex: "DE3501", notes: "Estimated - similar to Lava", wikiUrl: "https://core-keeper.fandom.com/wiki/Molten_Wall" },
+    { name: "Oasis Block", hex: "0F5630", notes: "Estimated - similar to Oasis Flower Vessel", wikiUrl: "https://core-keeper.fandom.com/wiki/Oasis_Block" },
+    { name: "Obsidian Ground", hex: "1F433E", notes: "Same as Obsidian Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Obsidian_Ground" },
+    { name: "Office Crate", hex: "4DA8CA", notes: "Estimated - similar to other crates", wikiUrl: "https://core-keeper.fandom.com/wiki/Office_Crate" },
+    { name: "Pandorium Crystal", hex: "09AF44", notes: "From wiki history", wikiUrl: "https://core-keeper.fandom.com/wiki/Pandorium_Crystal" },
+    { name: "Pandorium Ore", hex: "09AF24", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Pandorium_Ore" },
+    { name: "Poison Berry Wall", hex: "B856A5", notes: "Estimated - similar to Poison Slime", wikiUrl: "https://core-keeper.fandom.com/wiki/Poison_Berry_Wall" },
+    { name: "Poison Slime Vessels", hex: "B856A5", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Poison_Slime_Vessels" },
+    { name: "Slime Vessels", hex: "D96217", notes: "Estimated - similar to Ground Slime", wikiUrl: "https://core-keeper.fandom.com/wiki/Slime_Vessels" },
+    { name: "Small Bicolor Coral", hex: "80F2FF", notes: "Estimated", wikiUrl: "https://core-keeper.fandom.com/wiki/Small_Bicolor_Coral" },
+    { name: "Snow Ground", hex: "9BE7EB", notes: "Same as Snow Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Snow_Ground" },
+    { name: "Stone Ground", hex: "678397", notes: "Same as Stone Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Stone_Ground" },
+    { name: "Temple Floor", hex: "9E8A86", notes: "Same as Desert Temple Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Temple_Floor" },
+    { name: "Thermite Wall", hex: "C0171A", notes: "Estimated - similar to Explosives Deposit", wikiUrl: "https://core-keeper.fandom.com/wiki/Thermite_Wall" },
+    { name: "Turf Ground", hex: "568064", notes: "Same as Turf Block (Ground)", wikiUrl: "https://core-keeper.fandom.com/wiki/Turf_Ground" },
+];
+
+function hexToHsl(hex) {
+    let r = parseInt(hex.substr(0,2), 16) / 255;
+    let g = parseInt(hex.substr(2,2), 16) / 255;
+    let b = parseInt(hex.substr(4,2), 16) / 255;
+    let max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) { h = s = 0; }
+    else {
+        let d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+            case g: h = ((b - r) / d + 2) / 6; break;
+            case b: h = ((r - g) / d + 4) / 6; break;
+        }
+    }
+    return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(h, s, l) {
+    h /= 360; s /= 100; l /= 100;
+    let r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+        const hue2rgb = (p, q, t) => {
+            if (t < 0) t += 1; if (t > 1) t -= 1;
+            if (t < 1/6) return p + (q - p) * 6 * t;
+            if (t < 1/2) return q;
+            if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+            return p;
+        };
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        r = hue2rgb(p, q, h + 1/3);
+        g = hue2rgb(p, q, h);
+        b = hue2rgb(p, q, h - 1/3);
+    }
+    return [r, g, b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function colorDistance(hex1, hex2) {
+    const r1 = parseInt(hex1.substr(0,2), 16), g1 = parseInt(hex1.substr(2,2), 16), b1 = parseInt(hex1.substr(4,2), 16);
+    const r2 = parseInt(hex2.substr(0,2), 16), g2 = parseInt(hex2.substr(2,2), 16), b2 = parseInt(hex2.substr(4,2), 16);
+    return Math.sqrt((r1-r2)**2 + (g1-g2)**2 + (b1-b2)**2);
+}
+
+CK_COLORS.forEach(c => {
+    const hsl = hexToHsl(c.hex);
+    c.hue = hsl.h; c.sat = hsl.s; c.light = hsl.l;
+});
+
+let state = {
+    pixels: [], palette: [], bgColor: '16161e',
+    width: 0, height: 0,
+    selectedPixels: [], selectedPaletteId: null,
+    hiddenColors: new Set(), soloColor: null,
+    canvasEditMode: false,
+    history: [], historyIndex: -1
+};
+
+let pickerTarget = null;
+let pickerOriginalHex = '';
+let pickerHue = 0, pickerSat = 100, pickerLight = 50;
+let previewEnabled = false;
+
+function init() {
+    setupUpload();
+    setupKeyboard();
+    setupColorPicker();
+    loadSaves();
+    updateBgPreview();
+}
+
+function setupUpload() {
+    const area = document.getElementById('upload-area');
+    const input = document.getElementById('file-input');
+    area.onclick = (e) => {
+        if (e.target === area || e.target.tagName === 'P') input.click();
+    };
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            if (file.name.endsWith('.json')) {
+                importJSONFile(file);
+            } else {
+                handleFile(file);
+            }
+        }
+    };
+    area.ondragover = (e) => { e.preventDefault(); area.style.borderColor = '#666'; };
+    area.ondragleave = () => area.style.borderColor = '#444';
+    area.ondrop = (e) => { 
+        e.preventDefault(); 
+        area.style.borderColor = '#444'; 
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            if (file.name.endsWith('.json')) {
+                importJSONFile(file);
+            } else {
+                handleFile(file);
+            }
+        }
+    };
+}
+
+function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => parseCSV(e.target.result);
+    reader.readAsText(file);
+}
+
+function parseCSV(text) {
+    const lines = text.trim().split('\n').map(l => l.split(',').map(c => c.trim()));
+    let maxRow = 0, maxCol = 0;
+    lines.forEach((row, y) => {
+        row.forEach((cell, x) => {
+            if (cell && /^#?[0-9A-Fa-f]{6}$/.test(cell)) {
+                maxRow = Math.max(maxRow, y + 1);
+                maxCol = Math.max(maxCol, x + 1);
+            }
+        });
+    });
+    if (maxRow === 0) { alert('유효한 픽셀 데이터가 없습니다.'); return; }
+    
+    const colorMap = new Map();
+    const pixels = [];
+    for (let y = 0; y < maxRow; y++) {
+        const row = [];
+        for (let x = 0; x < maxCol; x++) {
+            const cell = lines[y]?.[x] || '';
+            const hex = cell.replace('#', '').toUpperCase();
+            if (/^[0-9A-Fa-f]{6}$/.test(hex)) {
+                if (!colorMap.has(hex)) {
+                    colorMap.set(hex, { id: colorMap.size + 1, hex, name: '색상 ' + (colorMap.size + 1), originalHex: hex, count: 0 });
+                }
+                colorMap.get(hex).count++;
+                row.push(colorMap.get(hex).id);
+            } else { row.push(0); }
+        }
+        pixels.push(row);
+    }
+    
+    state.pixels = pixels;
+    state.palette = Array.from(colorMap.values());
+    state.width = maxCol; state.height = maxRow;
+    state.selectedPixels = []; state.hiddenColors = new Set(); state.soloColor = null;
+    state.history = []; state.historyIndex = -1;
+    saveToHistory();
+    
+    showCanvas();
+    setStatus(`로드: ${maxCol}×${maxRow}, ${state.palette.length}색`);
+}
+
+function showCanvas() {
+    document.getElementById('upload-area').classList.add('hidden');
+    document.getElementById('canvas-container').style.display = 'flex';
+    document.getElementById('canvas-size').textContent = `${state.width} × ${state.height}`;
+    document.getElementById('bg-hex').value = state.bgColor;
+    updateBgPreview();
+    renderPixels();
+    renderPalette();
+}
+
+function saveToHistory() {
+    state.history = state.history.slice(0, state.historyIndex + 1);
+    state.history.push({ pixels: JSON.parse(JSON.stringify(state.pixels)), palette: JSON.parse(JSON.stringify(state.palette)) });
+    state.historyIndex = state.history.length - 1;
+    if (state.history.length > 50) { state.history.shift(); state.historyIndex--; }
+}
+function undo() {
+    if (state.historyIndex > 0) {
+        state.historyIndex--;
+        const h = state.history[state.historyIndex];
+        state.pixels = JSON.parse(JSON.stringify(h.pixels));
+        state.palette = JSON.parse(JSON.stringify(h.palette));
+        renderPixels(); renderPalette(); setStatus('실행 취소');
+    }
+}
+function redo() {
+    if (state.historyIndex < state.history.length - 1) {
+        state.historyIndex++;
+        const h = state.history[state.historyIndex];
+        state.pixels = JSON.parse(JSON.stringify(h.pixels));
+        state.palette = JSON.parse(JSON.stringify(h.palette));
+        renderPixels(); renderPalette(); setStatus('다시 실행');
+    }
+}
+
+function setupKeyboard() {
+    document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+            e.preventDefault();
+            e.shiftKey ? redo() : undo();
+        }
+        if (e.key === 'Escape') {
+            state.selectedPixels = [];
+            renderPixels();
+            cancelColorPicker();
+            closePaletteEdit();
+        }
+    });
+}
+
+function renderPixels() {
+    const grid = document.getElementById('pixel-grid');
+    const size = Math.max(6, Math.min(14, Math.floor(500 / Math.max(state.width, state.height))));
+    grid.style.gridTemplateColumns = `repeat(${state.width}, ${size}px)`;
+    grid.innerHTML = '';
+    
+    state.pixels.forEach((row, y) => {
+        row.forEach((paletteId, x) => {
+            const pixel = document.createElement('div');
+            pixel.className = 'pixel';
+            pixel.style.width = size + 'px';
+            pixel.style.height = size + 'px';
+            pixel.dataset.x = x; pixel.dataset.y = y;
+            applyPixelStyle(pixel, paletteId);
+            if (state.selectedPixels.some(p => p.x === x && p.y === y)) pixel.classList.add('selected');
+            pixel.onclick = (e) => handlePixelClick(x, y, e);
+            grid.appendChild(pixel);
+        });
+    });
+}
+
+function applyPixelStyle(pixel, paletteId) {
+    if (paletteId === 0) {
+        pixel.style.background = '#' + state.bgColor;
+        pixel.classList.remove('dimmed');
+        return;
+    }
+    const color = state.palette.find(p => p.id === paletteId);
+    if (!color) { pixel.style.background = '#' + state.bgColor; return; }
+    pixel.style.background = state.hiddenColors.has(paletteId) ? '#' + state.bgColor : '#' + color.hex;
+    if (state.soloColor !== null && state.soloColor !== paletteId) pixel.classList.add('dimmed');
+    else pixel.classList.remove('dimmed');
+}
+
+function handlePixelClick(x, y, e) {
+    if (!state.canvasEditMode) return;
+    if (e.shiftKey && state.selectedPixels.length > 0) {
+        const exists = state.selectedPixels.findIndex(p => p.x === x && p.y === y);
+        if (exists >= 0) state.selectedPixels.splice(exists, 1);
+        else state.selectedPixels.push({x, y});
+    } else {
+        state.selectedPixels = [{x, y}];
+    }
+    state.selectedPaletteId = state.selectedPixels.length === 1 ? state.pixels[y][x] : null;
+    renderPixels(); renderPalette();
+}
+
+function renderPalette() {
+    const container = document.getElementById('palette-container');
+    container.innerHTML = '';
+    
+    state.palette.forEach(c => c.count = 0);
+    state.pixels.forEach(row => row.forEach(id => {
+        const color = state.palette.find(p => p.id === id);
+        if (color) color.count++;
+    }));
+    
+    state.palette.forEach(color => {
+        const item = document.createElement('div');
+        item.className = 'palette-item';
+        if (state.selectedPaletteId === color.id) item.classList.add('highlighted');
+        
+        const isHidden = state.hiddenColors.has(color.id);
+        const isSolo = state.soloColor === color.id;
+        
+        item.innerHTML = `
+            <div class="palette-color" style="background:#${color.hex}"></div>
+            <div class="palette-info">
+                <div class="palette-name">${color.name}</div>
+                <div class="palette-meta">#${color.hex} · ${color.count}px</div>
+            </div>
+            <div class="palette-actions">
+                <button class="icon-btn ${isHidden ? 'active' : ''}" onclick="toggleHide(${color.id}, event)">${isHidden ? '🚫' : '👁'}</button>
+                <button class="icon-btn ${isSolo ? 'active' : ''}" onclick="toggleSolo(${color.id}, event)">⭐</button>
+            </div>
+        `;
+        
+        item.onclick = (e) => {
+            if (e.target.closest('.palette-actions')) return;
+            if (state.canvasEditMode) {
+                state.selectedPaletteId = color.id;
+                renderPalette();
+                if (state.selectedPixels.length > 0) {
+                    applyColorToSelected(color.id);
+                }
+            } else {
+                openColorPicker(color.id);
+            }
+        };
+        container.appendChild(item);
+    });
+}
+
+function toggleHide(id, e) { e.stopPropagation(); state.hiddenColors.has(id) ? state.hiddenColors.delete(id) : state.hiddenColors.add(id); renderPixels(); renderPalette(); }
+function toggleSolo(id, e) { e.stopPropagation(); state.soloColor = state.soloColor === id ? null : id; renderPixels(); renderPalette(); }
+
+function applyColorToSelected(paletteId) {
+    if (state.selectedPixels.length === 0) return;
+    state.selectedPixels.forEach(({x, y}) => { state.pixels[y][x] = paletteId; });
+    saveToHistory(); renderPixels(); renderPalette();
+    setStatus(`${state.selectedPixels.length}개 픽셀 변경`);
+}
+
+function toggleCanvasEdit() {
+    state.canvasEditMode = !state.canvasEditMode;
+    const btn = document.getElementById('canvas-edit-btn');
+    const wrapper = document.getElementById('canvas-wrapper');
+    if (state.canvasEditMode) {
+        btn.classList.add('btn-primary');
+        btn.textContent = '✓ 수정 중';
+        wrapper.classList.add('edit-mode');
+        setStatus('클릭: 선택, Shift+클릭: 다중선택, 팔레트 클릭: 적용');
+    } else {
+        btn.classList.remove('btn-primary');
+        btn.textContent = '✏️ 픽셀 수정';
+        wrapper.classList.remove('edit-mode');
+        state.selectedPixels = []; state.selectedPaletteId = null;
+        renderPixels(); renderPalette();
+        setStatus('Ctrl+Z 실행취소 / Ctrl+Shift+Z 다시실행');
+    }
+}
+
+function openPaletteEdit() {
+    hideAllEditorPanels();
+    document.getElementById('palette-edit-panel').classList.add('show');
+    renderPaletteEditContent();
+}
+
+function closePaletteEdit() {
+    document.getElementById('palette-edit-panel').classList.remove('show');
+    document.getElementById('editor-default').style.display = 'flex';
+}
+
+function applyPaletteEdit() {
+    saveToHistory();
+    closePaletteEdit();
+    renderPalette();
+}
+
+function renderPaletteEditContent() {
+    const content = document.getElementById('palette-edit-content');
+    content.innerHTML = state.palette.map((color, idx) => `
+        <div class="edit-item">
+            <div class="order-btns">
+                <button class="btn btn-sm" onclick="movePalette(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button class="btn btn-sm" onclick="movePalette(${idx}, 1)" ${idx === state.palette.length - 1 ? 'disabled' : ''}>↓</button>
+            </div>
+            <div class="color-box" style="background:#${color.hex}" onclick="openColorPickerFromEdit(${color.id})"></div>
+            <div class="info">
+                <input type="text" value="${color.name}" onchange="renamePalette(${color.id}, this.value)">
+                <div>
+                    <span class="hex-display">#${color.hex}</span>
+                    <button class="btn btn-sm" onclick="openColorPickerFromEdit(${color.id})">변경</button>
+                    <button class="btn btn-sm btn-danger" onclick="resetPaletteColor(${color.id})">초기화</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function movePalette(idx, dir) {
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= state.palette.length) return;
+    [state.palette[idx], state.palette[newIdx]] = [state.palette[newIdx], state.palette[idx]];
+    renderPaletteEditContent(); renderPalette();
+}
+function renamePalette(id, name) { const c = state.palette.find(c => c.id === id); if (c) c.name = name; renderPalette(); }
+function resetPaletteColor(id) {
+    const c = state.palette.find(c => c.id === id);
+    if (c) { c.hex = c.originalHex; renderPixels(); renderPaletteEditContent(); renderPalette(); }
+}
+function resetAllPalette() {
+    if (!confirm('모든 색상을 원래대로?')) return;
+    state.palette.forEach(c => c.hex = c.originalHex);
+    renderPixels(); renderPaletteEditContent(); renderPalette();
+}
+
+function setupColorPicker() {
+    const main = document.getElementById('picker-main');
+    const hueBar = document.getElementById('picker-hue');
+    let isDraggingMain = false, isDraggingHue = false;
+    
+    main.addEventListener('mousedown', (e) => { isDraggingMain = true; updateMainPicker(e); });
+    hueBar.addEventListener('mousedown', (e) => { isDraggingHue = true; updateHuePicker(e); });
+    document.addEventListener('mousemove', (e) => { if (isDraggingMain) updateMainPicker(e); if (isDraggingHue) updateHuePicker(e); });
+    document.addEventListener('mouseup', () => { isDraggingMain = false; isDraggingHue = false; });
+    
+    function updateMainPicker(e) {
+        const rect = main.getBoundingClientRect();
+        let x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        let y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        pickerSat = x * 100;
+        pickerLight = (1 - y) * (100 - pickerSat / 2);
+        updatePickerUI();
+        if (previewEnabled) applyPreview();
+    }
+    function updateHuePicker(e) {
+        const rect = hueBar.getBoundingClientRect();
+        let y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        pickerHue = y * 360;
+        updatePickerUI();
+        if (previewEnabled) applyPreview();
+    }
+}
+
+function openColorPicker(colorId) {
+    pickerTarget = colorId;
+    const color = state.palette.find(c => c.id === colorId);
+    if (!color) return;
+    
+    pickerOriginalHex = color.hex;
+    document.getElementById('picker-title').textContent = `🎨 색상 변경: ${color.name}`;
+    document.getElementById('current-color').style.background = '#' + color.hex;
+    
+    const hsl = hexToHsl(color.hex);
+    pickerHue = hsl.h; pickerSat = hsl.s; pickerLight = hsl.l;
+    
+    previewEnabled = false;
+    document.getElementById('preview-check').checked = false;
+    
+    hideAllEditorPanels();
+    document.getElementById('color-picker-panel').classList.add('show');
+    
+    updatePickerUI();
+    renderCKList();
+}
+
+function openColorPickerFromEdit(colorId) {
+    openColorPicker(colorId);
+}
+
+function openBgPicker() {
+    pickerTarget = 'bg';
+    pickerOriginalHex = state.bgColor;
+    
+    document.getElementById('picker-title').textContent = '🎨 배경색 변경';
+    document.getElementById('current-color').style.background = '#' + state.bgColor;
+    
+    const hsl = hexToHsl(state.bgColor);
+    pickerHue = hsl.h; pickerSat = hsl.s; pickerLight = hsl.l;
+    
+    previewEnabled = false;
+    document.getElementById('preview-check').checked = false;
+    
+    hideAllEditorPanels();
+    document.getElementById('color-picker-panel').classList.add('show');
+    
+    updatePickerUI();
+    renderCKList();
+}
+
+function hideAllEditorPanels() {
+    document.getElementById('editor-default').style.display = 'none';
+    document.getElementById('palette-edit-panel').classList.remove('show');
+    document.getElementById('color-picker-panel').classList.remove('show');
+}
+
+function updatePickerUI() {
+    const hex = hslToHex(pickerHue, pickerSat, pickerLight);
+    document.getElementById('picker-main').style.background = `hsl(${pickerHue}, 100%, 50%)`;
+    document.getElementById('new-color').style.background = '#' + hex;
+    document.getElementById('picker-hex-input').value = hex;
+    document.getElementById('hue-indicator').style.top = (pickerHue / 360 * 100) + '%';
+    
+    const x = pickerSat;
+    const y = 100 - pickerLight / (1 - pickerSat / 200);
+    document.getElementById('picker-cursor').style.left = x + '%';
+    document.getElementById('picker-cursor').style.top = Math.max(0, Math.min(100, y)) + '%';
+}
+
+function onPickerHexChange() {
+    let hex = document.getElementById('picker-hex-input').value.replace('#', '').toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(hex)) {
+        const hsl = hexToHsl(hex);
+        pickerHue = hsl.h; pickerSat = hsl.s; pickerLight = hsl.l;
+        updatePickerUI();
+        if (previewEnabled) applyPreview();
+    }
+}
+
+function togglePreview() {
+    previewEnabled = document.getElementById('preview-check').checked;
+    if (previewEnabled) applyPreview();
+    else revertPreview();
+}
+
+function applyPreview() {
+    const hex = document.getElementById('picker-hex-input').value.toUpperCase();
+    if (pickerTarget === 'bg') {
+        state.bgColor = hex;
+        updateBgPreview();
+        renderPixels();
+    } else {
+        const color = state.palette.find(c => c.id === pickerTarget);
+        if (color) { color.hex = hex; renderPixels(); }
+    }
+}
+
+function revertPreview() {
+    if (pickerTarget === 'bg') {
+        state.bgColor = pickerOriginalHex;
+        updateBgPreview();
+        renderPixels();
+    } else {
+        const color = state.palette.find(c => c.id === pickerTarget);
+        if (color) { color.hex = pickerOriginalHex; renderPixels(); }
+    }
+}
+
+function applyPickerColor() {
+    const hex = document.getElementById('picker-hex-input').value.toUpperCase();
+    
+    if (pickerTarget === 'bg') {
+        state.bgColor = hex;
+        document.getElementById('bg-hex').value = hex;
+        updateBgPreview();
+        renderPixels();
+        setStatus(`배경색 적용: #${hex}`);
+    } else {
+        const color = state.palette.find(c => c.id === pickerTarget);
+        if (color) {
+            color.hex = hex;
+            saveToHistory();
+            renderPixels(); renderPalette();
+            if (document.getElementById('palette-edit-panel').classList.contains('show')) {
+                renderPaletteEditContent();
+            }
+        }
+        setStatus(`색상 적용: #${hex}`);
+    }
+    
+    document.getElementById('color-picker-panel').classList.remove('show');
+    document.getElementById('editor-default').style.display = 'flex';
+}
+
+function cancelColorPicker() {
+    revertPreview();
+    document.getElementById('color-picker-panel').classList.remove('show');
+    document.getElementById('editor-default').style.display = 'flex';
+}
+
+function renderCKList() {
+    const sortType = document.getElementById('ck-sort').value;
+    const currentHex = pickerOriginalHex;
+    
+    let sorted;
+    switch(sortType) {
+        case 'similar':
+            sorted = [...CK_COLORS].sort((a, b) => colorDistance(a.hex, currentHex) - colorDistance(b.hex, currentHex));
+            break;
+        case 'hue':
+            sorted = [...CK_COLORS].sort((a, b) => a.hue - b.hue);
+            break;
+        case 'light':
+            sorted = [...CK_COLORS].sort((a, b) => a.light - b.light);
+            break;
+        case 'name':
+            sorted = [...CK_COLORS].sort((a, b) => a.name.localeCompare(b.name));
+            break;
+        default:
+            sorted = CK_COLORS;
+    }
+    
+    const container = document.getElementById('ck-list');
+    container.innerHTML = sorted.map(c => `
+        <div class="ck-item" onclick="selectCKColor('${c.hex}')">
+            <div class="swatch" style="background:#${c.hex}"></div>
+            <div class="info">
+                <div class="name">${c.name}</div>
+                <div class="hex">#${c.hex}</div>
+                ${c.notes ? `<div class="notes">${c.notes}</div>` : ''}
+            </div>
+            <a class="wiki-link" href="${c.wikiUrl}" target="_blank" onclick="event.stopPropagation()">위키 →</a>
+        </div>
+    `).join('');
+}
+
+function sortCKList() { renderCKList(); }
+
+function selectCKColor(hex) {
+    document.getElementById('picker-hex-input').value = hex;
+    const hsl = hexToHsl(hex);
+    pickerHue = hsl.h; pickerSat = hsl.s; pickerLight = hsl.l;
+    updatePickerUI();
+    if (previewEnabled) applyPreview();
+}
+
+function updateBgPreview() { document.getElementById('bg-preview').style.background = '#' + state.bgColor; }
+
+document.getElementById('bg-hex').addEventListener('change', function() {
+    const hex = this.value.replace('#', '').toUpperCase();
+    if (/^[0-9A-Fa-f]{6}$/.test(hex)) { state.bgColor = hex; updateBgPreview(); renderPixels(); }
+});
+
+function getSaves() { return JSON.parse(localStorage.getItem('ck_pixel_saves') || '[]'); }
+function setSaves(saves) { localStorage.setItem('ck_pixel_saves', JSON.stringify(saves)); }
+
+function saveVersion() {
+    const name = document.getElementById('save-input').value.trim() || '버전 ' + new Date().toLocaleString('ko-KR');
+    const saves = getSaves();
+    saves.unshift({ name, date: new Date().toISOString(), state: { pixels: state.pixels, palette: state.palette, bgColor: state.bgColor, width: state.width, height: state.height } });
+    if (saves.length > 30) saves.pop();
+    setSaves(saves);
+    document.getElementById('save-input').value = '';
+    loadSaves();
+    setStatus(`저장됨: ${name}`);
+}
+
+function loadVersion(idx) {
+    const saves = getSaves();
+    const save = saves[idx];
+    if (!save || !confirm(`"${save.name}" 불러오기?`)) return;
+    Object.assign(state, { ...save.state, selectedPixels: [], hiddenColors: new Set(), soloColor: null, history: [], historyIndex: -1 });
+    saveToHistory();
+    showCanvas();
+    setStatus(`불러옴: ${save.name}`);
+}
+
+function deleteVersion(idx) {
+    const saves = getSaves();
+    if (!confirm(`"${saves[idx].name}" 삭제?`)) return;
+    saves.splice(idx, 1);
+    setSaves(saves);
+    loadSaves();
+}
+
+function loadSaves() {
+    const saves = getSaves();
+    const list = document.getElementById('save-list');
+    if (saves.length === 0) { list.innerHTML = '<div style="color:#555;font-size:9px;">저장된 버전 없음</div>'; return; }
+    list.innerHTML = saves.map((s, i) => `
+        <div class="save-item">
+            <span>${s.name}</span>
+            <button class="btn btn-sm" onclick="loadVersion(${i})">불러오기</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteVersion(${i})">삭제</button>
+        </div>
+    `).join('');
+}
+
+function exportJSON() {
+    const data = {
+        version: 1,
+        exportDate: new Date().toISOString(),
+        width: state.width,
+        height: state.height,
+        bgColor: state.bgColor,
+        palette: state.palette,
+        pixels: state.pixels
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pixel_project_' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+    setStatus('JSON 내보내기 완료');
+}
+
+function importJSON(event) {
+    const file = event.target.files[0];
+    if (file) importJSONFile(file);
+    event.target.value = '';
+}
+
+function importJSONFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = JSON.parse(e.target.result);
+            
+            if (!data.pixels || !data.palette) {
+                alert('유효하지 않은 파일입니다.');
+                return;
+            }
+            
+            state.pixels = data.pixels;
+            state.palette = data.palette;
+            state.width = data.width || data.pixels[0]?.length || 0;
+            state.height = data.height || data.pixels.length || 0;
+            state.bgColor = data.bgColor || '16161e';
+            state.selectedPixels = [];
+            state.hiddenColors = new Set();
+            state.soloColor = null;
+            state.history = [];
+            state.historyIndex = -1;
+            
+            saveToHistory();
+            showCanvas();
+            setStatus(`불러옴: ${file.name}`);
+        } catch (err) {
+            alert('파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+        }
+    };
+    reader.readAsText(file);
+}
+
+function setStatus(msg) { document.getElementById('status').textContent = msg; }
+
+init();
+</script>
+</body>
+</html>
